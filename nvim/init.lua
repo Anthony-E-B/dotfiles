@@ -1,15 +1,17 @@
 
 ---- Global Configuration Variables ----
 
-SEARCH_DEBOUNCE_DELAY = 100 -- Debounce delay for searches with telescope (ms)
+local M = {}
+
+M.search_debounce_delay = 100 -- Debounce delay for searches with telescope (ms)
 
 -- Themes used for <leader>thl and <leader>thd keymaps
-DARK_THEME_NAME = 'kanagawa-wave' -- Default dark theme
-LIGHT_THEME_NAME = 'tokyonight-day' -- Default light theme
+M.dark_theme= 'kanagawa-wave' -- Default dark theme
+M.light_theme = 'tokyonight-day' -- Default light theme
 
 -- Avante
-AVANTE_LOAD_EVENT = "VeryLazy" ---@type string|nil
-AVANTE_MODE = "agentic" ---@type "agentic"|"legacy"
+M.avante_load_event = "VeryLazy" ---@type string|nil
+M.avante_mode = "agentic" ---@type "agentic"|"legacy"
 
 -- NEOVIDE
 NVIDE_REFRESH_RATE = 60
@@ -41,7 +43,7 @@ Languages = {
 
 
 -- Place overrides in an optional "local.lua" file
-package.path = package.path .. ";" .. vim.fn.stdpath('config') .. '/?.lua';
+package.path = package.path .. ";" .. vim.fn.stdpath('config') .. '/?.lua'
 pcall(require, 'local');
 
 -- { "ada", "agda", "angular", "apex", "arduino", "asm", "astro", "authzed", "awk", "bash", "bass", "beancount", "bibtex", "bicep", "bitbake", "blade", "bp", "bpftrace", "brightscript", "c", "c3", "c_sha
@@ -71,30 +73,31 @@ pcall(require, 'local');
 vim.g.mapleader = ' '
 vim.g.maplocalleader = ' '
 
--- Install package manager
---    https://github.com/folke/lazy.nvim
---    `:help lazy.nvim.txt` for more info
-local lazypath = vim.fn.stdpath 'data' .. '/lazy/lazy.nvim'
-if not vim.loop.fs_stat(lazypath) then
-  vim.fn.system {
-    'git',
-    'clone',
-    '--filter=blob:none',
-    'https://github.com/folke/lazy.nvim.git',
-    '--branch=stable', -- latest stable release
-    lazypath,
-  }
+-- Bootstrap lazy.nvim
+local lazypath = vim.fn.stdpath("data") .. "/lazy/lazy.nvim"
+if not (vim.uv or vim.loop).fs_stat(lazypath) then
+  local lazyrepo = "https://github.com/folke/lazy.nvim.git"
+  local out = vim.fn.system({ "git", "clone", "--filter=blob:none", "--branch=stable", lazyrepo, lazypath })
+  if vim.v.shell_error ~= 0 then
+    vim.api.nvim_echo({
+      { "Failed to clone lazy.nvim:\n", "ErrorMsg" },
+      { out, "WarningMsg" },
+      { "\nPress any key to exit..." },
+    }, true, {})
+    vim.fn.getchar()
+    os.exit(1)
+  end
 end
 vim.opt.rtp:prepend(lazypath)
 
 -- Default tabstop/shiftwidth
-vim.o.shiftwidth = 2;
-vim.o.tabstop = 2;
+vim.o.shiftwidth = 2
+vim.o.tabstop = 2
 
 vim.o.showmode = false
 
-vim.o.scrolloff = 3;
-vim.o.conceallevel = 2;
+vim.o.scrolloff = 3
+vim.o.conceallevel = 2
 
 vim.o.cursorline = true;
 vim.o.cursorcolumn = true;
@@ -187,7 +190,7 @@ if vim.g.neovide then
 
   vim.g.neovide_cursor_unfocused_outline_width = 0.125
 
-  vim.api.nvim_set_keymap('n', '<F11>', ":let g:neovide_fullscreen = !g:neovide_fullscreen<CR>", {})
+  vim.keymap.set('n', '<F11>', ":let g:neovide_fullscreen = !g:neovide_fullscreen<CR>", {})
 end
 
 -- Ouverture de fichiers binaires en mode xxd
@@ -260,8 +263,8 @@ require('lazy').setup({
         changedelete = { text = '~' },
       },
       on_attach = function(bufnr)
-        vim.keymap.set('n', '<leader>gp', require('gitsigns').prev_hunk, { buffer = bufnr, desc = '[G]o to [P]revious Hunk' })
-        vim.keymap.set('n', '<leader>gn', require('gitsigns').next_hunk, { buffer = bufnr, desc = '[G]o to [N]ext Hunk' })
+        vim.keymap.set('n', '<leader>gp', function() require('gitsigns').nav_hunk('prev') end, { buffer = bufnr, desc = '[G]o to [P]revious Hunk' })
+        vim.keymap.set('n', '<leader>gn', function() require('gitsigns').nav_hunk('next') end, { buffer = bufnr, desc = '[G]o to [N]ext Hunk' })
         vim.keymap.set('n', '<leader>ph', require('gitsigns').preview_hunk, { buffer = bufnr, desc = '[P]review [H]unk' })
       end,
     },
@@ -294,8 +297,8 @@ require('lazy').setup({
     build = vim.fn.has("win32") ~= 0
       and "powershell -ExecutionPolicy Bypass -File Build.ps1 -BuildFromSource false"
       or "make",
-    event = AVANTE_LOAD_EVENT,
-    version = false,
+    event = M.avante_load_event,
+    version = "v0.1.1",
     cmd = "Avante",
     ---@module 'avante'
     ---@type avante.Config
@@ -322,7 +325,32 @@ require('lazy').setup({
     opts = {
       instructions_file = "AGENTS.md",
       provider = "copilot",
-      mode = AVANTE_MODE,
+      mode = M.avante_mode,
+      disabled_tools = { "bash", "python" }, -- Disable specific tools
+      behaviour = {
+        auto_suggestions = false,
+        enable_fastapply = true,
+      },
+      rag_service = { -- RAG Service configuration
+        enabled = false, -- Enables the RAG service
+        host_mount = os.getenv("HOME"), -- Host mount path for the rag service (Docker will mount this path)
+        runner = "docker", -- Runner for the RAG service (can use docker or nix)
+        llm = { -- Language Model (LLM) configuration for RAG service
+          -- provider = "openai", -- LLM provider
+          -- endpoint = "https://api.openai.com/v1", -- LLM API endpoint
+          -- api_key = "OPENAI_API_KEY", -- Environment variable name for the LLM API key
+          -- model = "gpt-4o-mini", -- LLM model name
+          -- extra = nil, -- Additional configuration options for LLM
+        },
+        embed = { -- Embedding model configuration for RAG service
+          provider = "openai", -- Embedding provider
+          endpoint = "https://api.openai.com/v1", -- Embedding API endpoint
+          api_key = "OPENAI_API_KEY", -- Environment variable name for the embedding API key
+          model = "text-embedding-3-large", -- Embedding model name
+          extra = nil, -- Additional configuration options for the embedding model
+        },
+        docker_extra_args = "", -- Extra arguments to pass to the docker command
+      },
     },
     dependencies = {
       -- "nvim-lua/plenary.nvim",
@@ -343,7 +371,7 @@ require('lazy').setup({
   -- Other plugins 
   {
     'MeanderingProgrammer/render-markdown.nvim',
-    dependencies = { 'nvim-treesitter/nvim-treesitter', 'nvim-tree/nvim-web-devicons' }, -- if you prefer nvim-web-devicons
+    dependencies = { 'nvim-treesitter/nvim-treesitter', 'nvim-tree/nvim-web-devicons' },
     ---@module 'render-markdown'
     ---@type render.md.UserConfig
     opts = {
@@ -377,6 +405,7 @@ require('lazy').setup({
         fps = 1,
         merge_duplicates = true,
       })
+      vim.keymap.set('n', '<leader>nc', function() require("notify").dismiss({ pending=true, silent=false }) end, { desc = "[N]otifications [C]lear" })
     end,
     lazy = false,
   },
@@ -475,7 +504,7 @@ require('lazy').setup({
                 width = 40,
                 height = math.max(
                   0,
-                  vim.api.nvim_get_option("lines") - (multiple_tabs and 5 or 4)
+                  vim.o.lines - (multiple_tabs and 5 or 4)
                 ),
                 row = multiple_tabs and 1 or 0,
                 col=999
@@ -493,13 +522,36 @@ require('lazy').setup({
     end
   },
 
+  -- Lua
   {
-    'rmagatti/auto-session',
-    config = function()
-      require('auto-session').setup({
-        git_use_branch_name = true,
-        log_level = "error",
-      });
+    "folke/persistence.nvim",
+    opts = {
+      -- Session par CWD + branche git (équivalent git_use_branch_name = true)
+      branch = true,
+      -- persistence respecte vim.o.sessionoptions, déjà configuré plus haut
+    },
+    keys = {
+      { '<leader>qs', function() require('persistence').load() end,                desc = 'Restore session for cwd' },
+      { '<leader>ql', function() require('persistence').load({ last = true }) end, desc = 'Restore last session' },
+      { '<leader>qd', function() require('persistence').stop() end,                desc = "Don't save current session" },
+      { '<leader>qS', function() require('persistence').select() end,              desc = 'Select session to restore' },
+    },
+    init = function()
+      -- Restauration automatique au démarrage - ne charge que si nvim a été lancé sans arguments et sans stdin
+      local group = vim.api.nvim_create_augroup('persistence_autoload', { clear = true })
+      vim.api.nvim_create_autocmd('StdinReadPre', {
+        group = group,
+        callback = function() vim.g.started_with_stdin = true end,
+      })
+      vim.api.nvim_create_autocmd('VimEnter', {
+        group = group,
+        nested = true,
+        callback = function()
+          if vim.fn.argc() == 0 and not vim.g.started_with_stdin then
+            require('persistence').load()
+          end
+        end,
+      })
     end,
     lazy = false,
   },
@@ -643,7 +695,7 @@ require('lazy').setup({
           Lua = {},
         },
       })
-      vim.lsp.enable 'lua_ls'
+      vim.lsp.enable({ 'lua_ls', 'vtsls' })
     end,
   },
 
@@ -735,61 +787,13 @@ require('lazy').setup({
     end,
   },
 
-  -- "gc" to comment visual regions/lines
-  { 'numToStr/Comment.nvim', opts = {}, lazy = false },
-
-  -- {
-  --   "vhyrro/luarocks.nvim",
-  --   priority = 1000, -- Load first
-  --   config = true, -- Calls setup()
-  -- },
-  {
-    "nvim-neorg/neorg",
-    branch = "main",
-    dependencies = {
-      'nvim-neorg/lua-utils.nvim',
-      'pysan3/pathlib.nvim',
-      'nvim-neotest/nvim-nio',
-      'vhyrro/luarocks.nvim',
-      'nvim-neorg/tree-sitter-norg'
-    },
-    config = function()
-      require("neorg").setup({
-        load = {
-          ["core.defaults"] = {},
-          ["core.concealer"] = {},
-          ["core.completion"] = {
-            config = {
-              engine = "nvim-cmp",
-            },
-          }, -- Completion
-          ["core.dirman"] = DIRMAN_CONFIG,
-          ['core.summary'] = {},
-          ['core.export'] = {},
-          ['core.esupports.metagen'] = {
-            config = {
-              update_date = false,
-            },
-          },
-        },
-      })
-    end,
-    keys = {
-      { '<leader>ni', '<Cmd>Neorg index<CR>', desc = "[N]eorg [I]index" },
-      { '<leader>nw', ':Neorg workspace ', desc = "[N]eorg [W]orkspace..." },
-      { '<leader>nj', '<Cmd>Neorg journal<CR>', desc = "[N]eorg [J]ournal" },
-    },
-    cmd = "Neorg",
-    ft = "norg",
-  },
-
   -- Fuzzy Finder (files, lsp, etc)
   {
     'nvim-telescope/telescope.nvim',
     dependencies = {
       'nvim-lua/plenary.nvim',
     },
-    setup = {
+    opts = {
       extensions = {
       },
       defaults = {
@@ -837,24 +841,17 @@ require('lazy').setup({
     lazy = true,
   },
   install = {
-    colorscheme = { DARK_THEME_NAME, LIGHT_THEME_NAME, "blue" },
+    colorscheme = { M.dark_theme, M.light_theme, "industry" },
   },
   rocks = {
     enabled = false,
   },
 })
 
-function LoadNeorgWorkspace(workspace)
-  require('lazy').load({ plugins = { "neorg" } })
-  vim.cmd('Neorg workspace ' .. workspace)
-  vim.cmd('Neorg index')
-  DARK_THEME_NAME = 'tokyonight-night';
-  LIGHT_THEME_NAME = 'tokyonight-day'
-  vim.cmd.colorscheme(DARK_THEME_NAME)
-end
+vim.keymap.set('n', '<C-f>', '"fyiw<Cmd>:Telescope live_grep<CR>f', { desc = "Search for word under cursor globally" });
 
-vim.keymap.set('n', '<leader>sthl', '<Cmd>lua vim.cmd.colorscheme(LIGHT_THEME_NAME)<CR>', { desc = "[S]witch [T]heme : [L]ight"});
-vim.keymap.set('n', '<leader>sthd', '<Cmd>lua vim.opt.background="dark";vim.cmd.colorscheme(DARK_THEME_NAME)<CR>', { desc = "[S]witch [T]heme : [D]ark"});
+vim.keymap.set('n', '<leader>sthl', function() vim.cmd.colorscheme(M.light_theme) end, { desc = "[S]witch [T]heme : [L]ight"});
+vim.keymap.set('n', '<leader>sthd', function() vim.opt.background="dark"; vim.cmd.colorscheme(M.dark_theme) end, { desc = "[S]witch [T]heme : [D]ark"});
 
 -- [[ General Keymaps ]]
 
@@ -873,17 +870,31 @@ vim.keymap.set('n', 'j', "v:count == 0 ? 'gj' : 'j'", { expr = true, silent = tr
 
 -- [[ Highlight on yank ]]
 
--- See `:help vim.highlight.on_yank()`
 local highlight_group = vim.api.nvim_create_augroup('YankHighlight', { clear = true })
+
+vim.api.nvim_set_hl(0, 'YankHighlight', { bg = '#fbb418', fg = '#1e1e2e' })
+vim.api.nvim_set_hl(0, 'YankHighlightPaste', { bg = '#32a852', fg = '#1e1e2e' })
+
 vim.api.nvim_create_autocmd('TextYankPost', {
   callback = function()
-    vim.hl.on_yank()
+    vim.hl.hl_op({
+      timeout = 300,
+      higroup="YankHighlight"
+    })
   end,
   group = highlight_group,
   pattern = '*',
 })
-
-
+vim.api.nvim_create_autocmd('TextPutPost', {
+  callback = function()
+    vim.hl.hl_op({
+      timeout = 200,
+      higroup="YankHighlightPaste"
+    })
+  end,
+  group = highlight_group,
+  pattern = '*',
+})
 
 -- [[ Configure Telescope ]]
 -- See `:help telescope` and `:help telescope.setup()`
@@ -908,7 +919,7 @@ end, { desc = '[/] Fuzzily search in current buffer' })
 
 local debounceTelescope = function(func)
   return function()
-    func({ debounce=SEARCH_DEBOUNCE_DELAY })
+    func({ debounce=M.search_debounce_delay })
   end
 end
 
@@ -925,8 +936,8 @@ vim.keymap.set('n', '<leader>sd', debounceTelescope(require('telescope.builtin')
 -- See `:help nvim-treesitter`
 
 -- Diagnostic keymaps
-vim.keymap.set('n', '[d', vim.diagnostic.goto_prev, { desc = 'Go to previous diagnostic message' })
-vim.keymap.set('n', ']d', vim.diagnostic.goto_next, { desc = 'Go to next diagnostic message' })
+vim.keymap.set('n', '[d', function() vim.diagnostic.jump({ count=-1, float=true }) end, { desc = 'Go to previous diagnostic message' })
+vim.keymap.set('n', ']d', function() vim.diagnostic.jump({ count=1, float=true }) end, { desc = 'Go to next diagnostic message' })
 vim.keymap.set('n', '<leader>e', vim.diagnostic.open_float, { desc = 'Open floating diagnostic message' })
 vim.keymap.set('n', '<leader>q', vim.diagnostic.setloclist, { desc = 'Open diagnostics list' })
 
@@ -935,16 +946,12 @@ vim.diagnostic.config({
   update_in_insert = false,
   severity_sort = true,
   float = { border = 'rounded', source = 'if_many' },
-  underline = { severity = vim.diagnostic.severity.ERROR },
+  underline = { severity = vim.diagnostic.severity.WARN },
 
   -- Can switch between these as you prefer
   virtual_text = true, -- Text shows up at the end of the line
   virtual_lines = false, -- Teest shows up underneath the line, with virtual lines
-
-  -- Auto open the float, so you can easily read the errors when jumping with `[d` and `]d`
-  jump = { float = true },
 });
-
 
 -- The line beneath this is called `modeline`. See `:help modeline`
 -- vim: ts=2 sts=2 sw=2 et
